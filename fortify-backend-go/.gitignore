@@ -1,0 +1,13 @@
+# Compiled binaries (we build locally because WDAC blocks `go run` from temp)
+*.exe
+run.log
+
+# Local database
+*.db
+
+# Env / secrets
+.env
+
+# Go workspace
+go.work
+go.work.sum
