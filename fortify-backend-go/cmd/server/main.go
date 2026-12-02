@@ -12,6 +12,6 @@ func main() {
 
 	log.Println("listening on :8500")
 
-	err :=http.ListenAndServe(":8500", nil)
+	err := http.ListenAndServe(":8500", nil)
 	log.Fatal(err)
 }
