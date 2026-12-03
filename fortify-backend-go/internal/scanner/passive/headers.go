@@ -110,7 +110,15 @@ func ScanHeaders(url string) HeadersResult {
 	}
 	finalURL := url
 	if resp.Request != nil && resp.Request.URL != nil {
-		finalURL = resp.Request.URL.String()
+		// Match Python requests' response.url: a bare host is normalized to a
+		// trailing "/" (urllib3 always sends "GET / HTTP/1.1"), whereas Go
+		// reports the URL exactly as requested. Normalize an empty path so the
+		// JSON is identical to the Python backend.
+		u := *resp.Request.URL
+		if u.Path == "" {
+			u.Path = "/"
+		}
+		finalURL = u.String()
 	}
 	res.RedirectInfo = RedirectInfo{FinalURL: finalURL, Redirected: len(chain) > 0, Chain: chain}
 	return res
