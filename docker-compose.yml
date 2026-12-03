@@ -1,8 +1,8 @@
 services:
   backend:
     build:
-      context: .
-      dockerfile: fortify-backend/Dockerfile
+      context: ./fortify-backend-go
+      dockerfile: Dockerfile
     ports:
       - "8500:8500"
     environment:
