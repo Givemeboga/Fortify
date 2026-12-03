@@ -1,0 +1,10 @@
+# Keep build context lean and secrets out of the image.
+.env
+*.db
+*.db-wal
+*.db-shm
+fortify-dev.exe
+*.exe
+server.log
+Dockerfile
+.dockerignore

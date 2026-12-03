@@ -136,7 +136,17 @@ func ScanSQLiBoolean(rawURL string) SQLiBooleanResult {
 					continue
 				}
 				made.Add(3)
-				if trueA == trueB && trueA != falseBody {
+				// Reflection guard: many endpoints echo the injected value back
+				// verbatim, which alone makes TRUE vs FALSE bodies differ even
+				// when the app is NOT injectable (pure reflection, not SQL).
+				// Strip each payload's own reflection before comparing so only a
+				// STRUCTURAL, SQL-driven difference flags the parameter. This
+				// keeps review #6's content oracle while removing the
+				// reflected-input false positive the parity test surfaced.
+				tA := strings.ReplaceAll(trueA, strings.ToLower(pair[0]), "")
+				tB := strings.ReplaceAll(trueB, strings.ToLower(pair[0]), "")
+				fB := strings.ReplaceAll(falseBody, strings.ToLower(pair[1]), "")
+				if tA == tB && tA != fB {
 					mu.Lock()
 					findings = append(findings, SQLiBooleanFinding{Parameter: p, TruePayload: pair[0], FalsePayload: pair[1]})
 					mu.Unlock()
