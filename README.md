@@ -9,8 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.10+-blue?style=flat-square&logo=python" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/fastapi-backend-009688?style=flat-square&logo=fastapi" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/go-1.27+-00ADD8?style=flat-square&logo=go" alt="Go 1.27+" />
   <img src="https://img.shields.io/badge/react-dashboard-61DAFB?style=flat-square&logo=react" alt="React" />
   <img src="https://img.shields.io/badge/docker-ready-2496ED?style=flat-square&logo=docker" alt="Docker" />
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License" />
@@ -20,7 +19,7 @@
   <img src="assets/landing-hero.png" alt="Fortify — hold the wall" width="100%" />
 </p>
 
-> 🚧 **Migrating to Go.** Fortify's backend is being ported from Python (FastAPI) to **Go** — for single-binary distribution, stronger scan concurrency, and a cloud-ready foundation. The Python backend (**v1.2.0**) is the current, stable release; the Go rewrite is landing **incrementally and parity-first** on a dedicated branch.
+> ✅ **Now running on Go.** Fortify's backend has been ported from Python (FastAPI) to **Go** — single-binary distribution, stronger scan concurrency, and a cloud-ready foundation. The port was done **parity-first** and verified against the original Python backend with a live side-by-side diff (identical scan output). Go is now the one backend; the frontend and API contract are unchanged.
 
 ---
 
@@ -147,23 +146,19 @@ Then open:
 
 <br />
 
-**Prerequisites:** Python 3.10+, Node.js, and (optional, for AI analysis) [Ollama](https://ollama.com) with `ollama pull llama3.1:8b`.
+**Prerequisites:** Go 1.27+, Node.js, and (optional, for AI analysis) [Ollama](https://ollama.com) with `ollama pull llama3.1:8b`.
 
 **1. Backend**
 
 ```bash
 git clone https://github.com/Givemeboga/Fortify.git
-cd Fortify
+cd Fortify/fortify-backend-go
 
-python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-
-cd fortify-backend
-uvicorn main:app --port 8500
+go build -o fortify ./cmd/server
+./fortify                          # Windows: .\fortify.exe
 ```
 
-The API is at `http://localhost:8500`, with Swagger docs at `/docs`.
+The API is at `http://localhost:8500`. The backend compiles to a single static binary — no interpreter or dependencies to install.
 
 **2. Dashboard** (in a second terminal)
 
@@ -176,7 +171,7 @@ npm run dev                        # http://localhost:5173
 **3. Configuration (AI Analyzer)** — the LLM backend is chosen via env vars or the dashboard Settings. For a server-side default, copy the template:
 
 ```bash
-cp fortify-backend/.env.example fortify-backend/.env
+cp fortify-backend-go/.env.example fortify-backend-go/.env
 ```
 
 | Variable | Values | Meaning |
@@ -198,21 +193,30 @@ cp fortify-backend/.env.example fortify-backend/.env
 Prefer the [Quick Start](#quick-start) to run the full app. For scripting or API use:
 
 <details>
-<summary><b>As a Python library</b></summary>
+<summary><b>As a Go package</b></summary>
 
 <br />
 
-From inside `fortify-backend/`:
+From within the module (`fortify-backend-go`):
 
-```python
-from scanner.passive.runner import run_passive_scan
-import json
+```go
+package main
 
-result = run_passive_scan("https://example.com")
-print(json.dumps(result, indent=2))
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/Givemeboga/Fortify/fortify-backend-go/internal/scanner/passive"
+)
+
+func main() {
+	result := passive.RunPassiveScan("https://example.com")
+	out, _ := json.MarshalIndent(result, "", "  ")
+	fmt.Println(string(out))
+}
 ```
 
-Returns a nested dict with `tls`, `headers`, and `status` sections — ready to store, serve, or analyze.
+Returns a nested structure with `tls`, `headers`, and `status` sections — ready to store, serve, or analyze.
 
 </details>
 
@@ -269,9 +273,9 @@ Injects payloads into each URL query parameter and reports the vulnerable parame
 - **Cross-site scripting (XSS)** — injects a **unique per-scan token** and flags a parameter when it's reflected **unescaped** (exact-match, so escaped reflections are cleared and pre-existing page content can't trigger a false positive).
 - **Path traversal** — flags a parameter when a `../` payload leaks system-file contents (e.g. `/etc/passwd`).
 
-### FastAPI backend
+### Go backend
 
-Scans run as background tasks; results persist to **SQLite** with a full create → update → retrieve lifecycle (nested result stored as JSON). Scan IDs are **unguessable strings** to prevent enumeration/IDOR. AI analysis also runs in the background, with its status persisted so the dashboard can poll and survive refreshes.
+Scans run as background goroutines; results persist to **SQLite** with a full create → update → retrieve lifecycle (nested result stored as JSON). Scan IDs are **unguessable strings** to prevent enumeration/IDOR. AI analysis also runs in the background, with its status persisted so the dashboard can poll and survive refreshes. The whole backend compiles to a **single static binary** (no interpreter or dependencies to ship).
 
 ### AI Analyzer (grounded)
 
@@ -303,17 +307,19 @@ A medieval/gothic operator console — carved-stone panels, hand-inked icons, a 
 Fortify/
 ├── assets/                      # Static assets (logo, images, screenshots)
 ├── docker-compose.yml           # One-command full stack
-├── fortify-backend/             # FastAPI backend & scanner logic
+├── fortify-backend-go/          # Go backend & scanner logic (single static binary)
 │   ├── Dockerfile
-│   ├── main.py                  # FastAPI entry point
-│   ├── db.py                    # SQLite data layer (scan persistence)
-│   ├── analyzer/                # AI risk analysis (separate from the scanner)
-│   │   ├── analyzer.py          # Grounding, prompt building, deterministic levels
-│   │   └── llm.py               # LLM backend — Ollama / Gemini (pluggable)
-│   └── scanner/
-│       ├── passive/             # Read-only checks (tls, headers, status, runner)
-│       ├── active/              # Injection checks (sqli, xss, path_traversal, runner)
-│       └── config/              # Wordlists, payloads, signatures
+│   ├── go.mod
+│   ├── cmd/server/main.go       # Entry point (net/http on :8500)
+│   └── internal/
+│       ├── api/                 # HTTP handlers + routing (server.go)
+│       ├── db/                  # SQLite data layer (scan persistence)
+│       ├── analyzer/            # AI risk analysis — analyzer.go + llm.go (Ollama/Gemini)
+│       └── scanner/
+│           ├── httpclient/      # Shared HTTP client
+│           ├── passive/         # Read-only checks (tls, headers, status, runner)
+│           ├── active/          # Injection checks (sqli, xss, traversal, runner)
+│           └── {passive,active}/config/   # Wordlists, payloads, signatures (embedded)
 ├── fortify-dashboard/           # React + Tailwind frontend (Vite)
 │   ├── Dockerfile
 │   └── src/
@@ -321,7 +327,6 @@ Fortify/
 │       ├── index.css            # Tailwind theme tokens + carved-stone material
 │       └── components/          # Sidebar, Overview (Command), StainedGlassFacade,
 │                                #   ScanForm, SiegeLog, BattleReport, Settings (Counsel), icons/
-├── requirements.txt
 ├── LICENSE
 └── README.md
 ```
@@ -337,12 +342,12 @@ Fortify is built in phases. This table reflects the **actual** current state.
 | Phase | Scope | Status |
 |---|---|---|
 | **1 — Scanner core** | Passive (TLS, headers, sensitive paths) + active (SQLi, XSS, path traversal) | ✅ Done |
-| **2 — Backend + DB** | SQLite storage + FastAPI endpoints | ✅ Done |
+| **2 — Backend + DB** | SQLite storage + Go (net/http) endpoints | ✅ Done |
 | **3 — AI Analyzer** | Grounded LLM risk scoring & remediation (Ollama + Gemini) | ✅ Done |
 | **4 — Dashboard** | Command, Battle Report, Settings (BYOK) | ✅ Done |
 | **5 — Polish** | Docker, PDF export, hardening (unguessable IDs, non-blocking analysis, URL routing), demo | ✅ Done |
 | **6 — Keep UI** (v1.2.0) | Gothic console: Command overview dashboard, stained-glass façade, Scriptorium (per-provider AI-report chart), Siege Log / Counsel split, collapsible sidebar | ✅ Done |
-| **7 — Go backend** | Port the backend from Python/FastAPI to **Go** (parity-first), for single-binary distribution + a cloud-ready base | 🚧 In progress |
+| **7 — Go backend** | Port the backend from Python/FastAPI to **Go** (parity-first), for single-binary distribution + a cloud-ready base | ✅ Done |
 
 See the [open issues](https://github.com/Givemeboga/Fortify/issues) for what's next (deeper scanner coverage, auto-analyze, notifications, scale).
 
